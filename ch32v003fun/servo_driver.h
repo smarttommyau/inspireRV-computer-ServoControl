@@ -25,7 +25,7 @@
 #define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)
 #endif
 
-// Mapping 3 servos (servo0, servo1, servo2) to 3 of the hardware ports
+// Mapping 3 servos (servo0, servo1, servo2) to 3 hardware ports
 #define SERVO0_PIN R0  // PC6
 #define SERVO1_PIN R1  // PC7
 #define SERVO2_PIN L0  // PC5
@@ -37,9 +37,36 @@
 #define SERVO_CENTER_US 1500
 #define SERVO_FRAME_PERIOD_US 20000
 
-// Stored angles for up to 3 servos
-static uint8_t g_servo_angles[3] = {90, 90, 90};
-static uint16_t g_servo_pulses[3] = {SERVO_CENTER_US, SERVO_CENTER_US, SERVO_CENTER_US};
+// Hardcoded lookup arrays for 8 slots (0..7) corresponding to 0%..100%
+static const uint8_t g_slot_angles[8] = {
+    0,   // Slot 0: 0%   -> 0 deg
+    26,  // Slot 1: 14%  -> 26 deg
+    51,  // Slot 2: 29%  -> 51 deg
+    77,  // Slot 3: 43%  -> 77 deg
+    103, // Slot 4: 57%  -> 103 deg
+    129, // Slot 5: 71%  -> 129 deg
+    154, // Slot 6: 86%  -> 154 deg
+    180  // Slot 7: 100% -> 180 deg
+};
+
+static const uint16_t g_slot_pulses[8] = {
+    500,  // Slot 0 (0%   / 0 deg)
+    786,  // Slot 1 (14%  / 26 deg)
+    1071, // Slot 2 (29%  / 51 deg)
+    1357, // Slot 3 (43%  / 77 deg)
+    1643, // Slot 4 (57%  / 103 deg)
+    1929, // Slot 5 (71%  / 129 deg)
+    2214, // Slot 6 (86%  / 154 deg)
+    2500  // Slot 7 (100% / 180 deg)
+};
+
+static const uint8_t g_slot_percentages[8] = {
+    0, 14, 29, 43, 57, 71, 86, 100
+};
+
+// Current stored slot (0..7) and pulse for each servo
+static uint8_t g_servo_slots[3] = {4, 4, 4}; // Initialized to Slot 4 (57% / 103 deg)
+static uint16_t g_servo_pulses[3] = {1643, 1643, 1643};
 
 /**
  * @brief Initialize hardware GPIO pins for servo output (R0, R1, L0, L1).
@@ -60,14 +87,6 @@ static inline void servo_init(void) {
     GPIO_digitalWrite_lo(R1);
     GPIO_digitalWrite_lo(L0);
     GPIO_digitalWrite_lo(L1);
-}
-
-/**
- * @brief Convert angle (0..180 degrees) to pulse width in microseconds (500..2500 us).
- */
-static inline uint16_t servo_angle_to_us(uint8_t angle_deg) {
-    if (angle_deg > 180) angle_deg = 180;
-    return SERVO_MIN_US + ((uint32_t)angle_deg * (SERVO_MAX_US - SERVO_MIN_US)) / 180;
 }
 
 /**
@@ -107,25 +126,41 @@ static inline void servo_pulse_all(uint16_t us0, uint16_t us1, uint16_t us2) {
 }
 
 /**
- * @brief Set angle for a servo (servo_idx: 0, 1, or 2) in degrees (0..180).
+ * @brief Set position for a servo (servo_idx: 0, 1, or 2) using hardcoded slot index (0..7).
  */
-static inline void servo_set_angle(uint8_t servo_idx, uint8_t angle_deg) {
+static inline void servo_set_slot(uint8_t servo_idx, uint8_t slot) {
     if (servo_idx > 2) return;
-    if (angle_deg > 180) angle_deg = 180;
-    g_servo_angles[servo_idx] = angle_deg;
-    g_servo_pulses[servo_idx] = servo_angle_to_us(angle_deg);
+    if (slot > 7) slot = 7;
+    g_servo_slots[servo_idx] = slot;
+    g_servo_pulses[servo_idx] = g_slot_pulses[slot];
 }
 
 /**
- * @brief Get stored angle for a servo (servo_idx: 0, 1, or 2).
+ * @brief Get stored slot (0..7) for a servo (servo_idx: 0, 1, or 2).
+ */
+static inline uint8_t servo_get_slot(uint8_t servo_idx) {
+    if (servo_idx > 2) return 0;
+    return g_servo_slots[servo_idx];
+}
+
+/**
+ * @brief Get stored angle (deg) for a servo (servo_idx: 0, 1, or 2) from hardcoded array.
  */
 static inline uint8_t servo_get_angle(uint8_t servo_idx) {
     if (servo_idx > 2) return 0;
-    return g_servo_angles[servo_idx];
+    return g_slot_angles[g_servo_slots[servo_idx]];
 }
 
 /**
- * @brief Output one 50Hz PWM cycle for all 3 servos based on their stored angles.
+ * @brief Get stored percentage (0..100%) for a servo from hardcoded array.
+ */
+static inline uint8_t servo_get_percent(uint8_t servo_idx) {
+    if (servo_idx > 2) return 0;
+    return g_slot_percentages[g_servo_slots[servo_idx]];
+}
+
+/**
+ * @brief Output one 50Hz PWM cycle for all 3 servos based on their current stored positions.
  */
 static inline void servo_update(void) {
     servo_pulse_all(g_servo_pulses[0], g_servo_pulses[1], g_servo_pulses[2]);
