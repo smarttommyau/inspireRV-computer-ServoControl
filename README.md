@@ -71,3 +71,8 @@ s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1); // TIM2 Remap Set
   * `500 µs` = 0° (Position 0)
   * `1450 µs` = 90° (Center)
   * `2400 µs` = 180° (Position 255)
+
+
+# Reference
+1. [Old InspireRV firmware repo](https://github.com/alex-tong-aff/inspireRV)
+2. [Related: New InspireRV repo with new emulator](https://github.com/aiden-llama/InspireLab.RV-Emulator)
