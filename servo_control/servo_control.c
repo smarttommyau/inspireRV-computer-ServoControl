@@ -118,7 +118,7 @@ int main(void) {
     // Servo 2 on L0 (PC5) -> SERVO_PWM_TIM2_CH1
     s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot]);
     s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos[s1_slot]);
-    s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot]);
+    s2 = servo_init(L1, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot]);
 
     servo_t* active_servos[3] = {s0, s1, s2};
 
