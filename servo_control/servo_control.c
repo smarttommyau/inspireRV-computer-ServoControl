@@ -199,7 +199,7 @@ int main(void) {
             // JOY 5: Reset all servos to 57% (Slot 4 / Pos 146)
             else if (JOY_5_pressed()) {
                 s0_slot = 4;
-                s1_slot = 4;
+                s1_slot = 3;
                 s2_slot = 4;
                 updated_0 = true;
                 updated_1 = true;
