@@ -21,6 +21,26 @@ All three servos are driven using **pure hardware PWM** timers by combining **TI
 
 ---
 
+## User-Side Remap Configuration (`servo_init`)
+
+Timer remap settings are not hardcoded in the driver. Instead, the remap set (`0..3`) is passed explicitly from the user side (`servo_control.c`) during servo initialization:
+
+```c
+// Example user-side initialization with explicit remap set parameter:
+// servo_init(gpio_pin, pwm_mode, initial_pos, remap_set)
+s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1); // TIM1 Remap Set 1
+s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos[s1_slot], 1); // TIM1 Remap Set 1
+s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1); // TIM2 Remap Set 1
+```
+
+> [!IMPORTANT]
+> **CRITICAL HARDWARE WARNING:** 
+> Each timer block on the CH32V003 (e.g., TIM1 or TIM2) has **only one global remap register field** (`TIM1_REMAP` / `TIM2_REMAP` in `AFIO->PCFR1`) that is shared across all channels of that timer. 
+> 
+> * **Trying to set different remaps for the same timer won't help.** If you configure Channel 1 with Remap Set 1 and later initialize Channel 2 with Remap Set 3 on the same timer, the second initialization will overwrite the global register, breaking Channel 1's pin routing. All channels on the same timer must use the exact same remap set.
+
+---
+
 ## CH32V003 Timer Remap Tables (`AFIO->PCFR1`)
 
 ### 1. TIM1 Remap Table (Used for `R0` & `R1`)

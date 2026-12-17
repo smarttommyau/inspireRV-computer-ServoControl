@@ -75,9 +75,13 @@ static bool g_tim1_inited = false;
 static bool g_tim2_inited = false;
 
 /**
- * @brief Initialize Hardware TIM1 timer (20ms / 50Hz period, 1us resolution).
+ * @brief Initialize Hardware TIM1 timer with user-specified remap set.
+ * @warning CRITICAL NOTE: A timer on CH32V003 only has ONE global remap register
+ * per timer block (shared across all its channels). Attempting to configure
+ * conflicting remap sets for the same timer won't help because all channels on that timer share the same
+ * global remap register.
  */
-static inline void servo_hw_tim1_init(void) {
+static inline void servo_hw_tim1_init(uint8_t remap_set) {
     if (g_tim1_inited) return;
     g_tim1_inited = true;
 
@@ -85,8 +89,7 @@ static inline void servo_hw_tim1_init(void) {
     RCC->APB2PRSTR |= RCC_APB2Periph_TIM1;
     RCC->APB2PRSTR &= ~RCC_APB2Periph_TIM1;
 
-    // Map TIM1 channels to PC6 (CH1) and PC7 (CH2)
-    GPIO_tim1_map(GPIO_tim1_output_set_1__C6_C7_C0_D3__C3_C4_D1);
+    GPIO_tim1_map(remap_set);
 
     TIM1->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
     TIM1->ATRLR = SERVO_FRAME_PERIOD_US - 1;
@@ -97,9 +100,9 @@ static inline void servo_hw_tim1_init(void) {
 }
 
 /**
- * @brief Initialize Hardware TIM2 timer (20ms / 50Hz period, 1us resolution).
+ * @brief Initialize Hardware TIM2 timer with user-specified remap set.
  */
-static inline void servo_hw_tim2_init(void) {
+static inline void servo_hw_tim2_init(uint8_t remap_set) {
     if (g_tim2_inited) return;
     g_tim2_inited = true;
 
@@ -108,8 +111,7 @@ static inline void servo_hw_tim2_init(void) {
     RCC->APB1PRSTR |= RCC_APB1Periph_TIM2;
     RCC->APB1PRSTR &= ~RCC_APB1Periph_TIM2;
 
-    // Map TIM2 channels to PC5 (CH1)
-    GPIO_tim2_map(GPIO_tim2_output_set_1__C5_C2_D2_C1);
+    GPIO_tim2_map(remap_set);
 
     TIM2->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
     TIM2->ATRLR = SERVO_FRAME_PERIOD_US - 1;
@@ -154,9 +156,16 @@ static inline void servo_write_hw_pulse(servo_t* s) {
 }
 
 /**
- * @brief Initialize a servo instance by explicitly passing GPIO pin, PWM mode, and initial position.
+ * @brief Initialize a servo instance by passing GPIO pin, PWM mode, initial position, and timer remap set.
+ * @param gpio_pin GPIO pin identifier
+ * @param pwm_mode PWM mode
+ * @param initial_pos Initial position 0..255
+ * @param remap_set Timer remap set (0..3) passed directly from the user side
+ * @warning NOTE: Each timer block shares a single global remap register. Trying to set
+ * different remaps for the same timer won't help because all channels on that timer share
+ * the same global remap register.
  */
-static inline servo_t* servo_init(uint8_t gpio_pin, servo_pwm_mode_e pwm_mode, uint8_t initial_pos) {
+static inline servo_t* servo_init(uint8_t gpio_pin, servo_pwm_mode_e pwm_mode, uint8_t initial_pos, uint8_t remap_set) {
     if (g_servo_count >= MAX_SERVOS) return (void*)0;
 
     servo_t* s = &g_servo_pool[g_servo_count++];
@@ -183,7 +192,7 @@ static inline servo_t* servo_init(uint8_t gpio_pin, servo_pwm_mode_e pwm_mode, u
         case SERVO_PWM_TIM1_CH2:
         case SERVO_PWM_TIM1_CH3:
         case SERVO_PWM_TIM1_CH4:
-            servo_hw_tim1_init();
+            servo_hw_tim1_init(remap_set);
             GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
             s->hw_type = SERVO_HW_TIM1;
             s->channel = (pwm_mode - SERVO_PWM_TIM1_CH1) + 1;
@@ -197,7 +206,7 @@ static inline servo_t* servo_init(uint8_t gpio_pin, servo_pwm_mode_e pwm_mode, u
         case SERVO_PWM_TIM2_CH2:
         case SERVO_PWM_TIM2_CH3:
         case SERVO_PWM_TIM2_CH4:
-            servo_hw_tim2_init();
+            servo_hw_tim2_init(remap_set);
             GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
             s->hw_type = SERVO_HW_TIM2;
             s->channel = (pwm_mode - SERVO_PWM_TIM2_CH1) + 1;
