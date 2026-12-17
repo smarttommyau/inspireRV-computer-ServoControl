@@ -4,9 +4,10 @@
 #include "ch32v003fun.h"
 #include "ch32v003_GPIO_branchless.h"
 #include <stdint.h>
+#include <stdbool.h>
 
 /**
- * Port Definitions for Servo Control:
+ * Board Servo Pin Definitions:
  * R0 = PC6
  * R1 = PC7
  * L0 = PC5
@@ -25,143 +26,107 @@
 #define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)
 #endif
 
-// Mapping 3 servos (servo0, servo1, servo2) to 3 hardware ports
-#define SERVO0_PIN R0  // PC6
-#define SERVO1_PIN R1  // PC7
-#define SERVO2_PIN L0  // PC5
-#define SERVO3_PIN L1  // PA1
+// Generic Servo Pulse Parameters (in microseconds)
+#define SERVO_MIN_US           500
+#define SERVO_MAX_US           2500
+#define SERVO_CENTER_US        1500
+#define SERVO_FRAME_PERIOD_US  20000
 
-// Servo Pulse Parameters (in microseconds)
-#define SERVO_MIN_US 500
-#define SERVO_MAX_US 2500
-#define SERVO_CENTER_US 1500
-#define SERVO_FRAME_PERIOD_US 20000
-
-// Hardcoded lookup arrays for 8 slots (0..7) corresponding to 0%..100%
-static const uint8_t g_slot_angles[8] = {
-    0,   // Slot 0: 0%   -> 0 deg
-    26,  // Slot 1: 14%  -> 26 deg
-    51,  // Slot 2: 29%  -> 51 deg
-    77,  // Slot 3: 43%  -> 77 deg
-    103, // Slot 4: 57%  -> 103 deg
-    129, // Slot 5: 71%  -> 129 deg
-    154, // Slot 6: 86%  -> 154 deg
-    180  // Slot 7: 100% -> 180 deg
-};
-
-static const uint16_t g_slot_pulses[8] = {
-    500,  // Slot 0 (0%   / 0 deg)
-    786,  // Slot 1 (14%  / 26 deg)
-    1071, // Slot 2 (29%  / 51 deg)
-    1357, // Slot 3 (43%  / 77 deg)
-    1643, // Slot 4 (57%  / 103 deg)
-    1929, // Slot 5 (71%  / 129 deg)
-    2214, // Slot 6 (86%  / 154 deg)
-    2500  // Slot 7 (100% / 180 deg)
-};
-
-static const uint8_t g_slot_percentages[8] = {
-    0, 14, 29, 43, 57, 71, 86, 100
-};
-
-// Current stored slot (0..7) and pulse for each servo
-static uint8_t g_servo_slots[3] = {4, 4, 4}; // Initialized to Slot 4 (57% / 103 deg)
-static uint16_t g_servo_pulses[3] = {1643, 1643, 1643};
+#define MAX_SERVOS 8
 
 /**
- * @brief Initialize hardware GPIO pins for servo output (R0, R1, L0, L1).
+ * Generic Servo Instance Struct
+ * Position (pos): 0 to 255 (0 = 500 us, 255 = 2500 us)
  */
-static inline void servo_init(void) {
-    // Enable GPIO Port C and Port A clocks
-    GPIO_port_enable(GPIO_port_C);
-    GPIO_port_enable(GPIO_port_A);
+typedef struct servo {
+    uint8_t gpio_pin;   // GPIOv pin identifier (R0, R1, L0, L1, etc.)
+    uint8_t pos;        // Position 0..255
+    uint16_t pulse_us;  // Pulse width in microseconds (500..2500 us)
+} servo_t;
 
-    // Configure R0 (PC6), R1 (PC7), L0 (PC5), L1 (PA1) as Push-Pull Outputs
-    GPIO_pinMode(R0, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
-    GPIO_pinMode(R1, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
-    GPIO_pinMode(L0, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
-    GPIO_pinMode(L1, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
-
-    // Initial output states set to LOW
-    GPIO_digitalWrite_lo(R0);
-    GPIO_digitalWrite_lo(R1);
-    GPIO_digitalWrite_lo(L0);
-    GPIO_digitalWrite_lo(L1);
-}
+// Static allocation pool for generic servo instances
+static servo_t g_servo_pool[MAX_SERVOS];
+static uint8_t g_servo_count = 0;
 
 /**
- * @brief Send a single pulse of pulse_us microseconds to a specific GPIO pin.
+ * @brief Initialize a generic servo instance on a GPIO pin with initial position 0..255.
+ *        Configures hardware pin as push-pull output and returns pointer to servo_t.
  */
-static inline void servo_pulse_pin(uint8_t gpio_pin, uint16_t pulse_us) {
-    GPIO_digitalWrite_hi(gpio_pin);
-    Delay_Us(pulse_us);
+static inline servo_t* servo_init(uint8_t gpio_pin, uint8_t initial_pos) {
+    if (g_servo_count >= MAX_SERVOS) return (void*)0;
+
+    // Enable GPIO port clock for Port C or Port A
+    uint8_t port = GPIOv_to_PORT(gpio_pin);
+    if (port == GPIO_port_C) {
+        GPIO_port_enable(GPIO_port_C);
+    } else if (port == GPIO_port_A) {
+        GPIO_port_enable(GPIO_port_A);
+    }
+
+    // Configure pin as Push-Pull Output
+    GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
     GPIO_digitalWrite_lo(gpio_pin);
+
+    servo_t* s = &g_servo_pool[g_servo_count++];
+    s->gpio_pin = gpio_pin;
+
+    // Map 0..255 position to 500..2500 microseconds
+    s->pos = initial_pos;
+    s->pulse_us = SERVO_MIN_US + ((uint32_t)initial_pos * (SERVO_MAX_US - SERVO_MIN_US)) / 255;
+
+    return s;
 }
 
 /**
- * @brief Send PWM pulses to Servo 0, Servo 1, and Servo 2 sequentially in a 20ms frame.
+ * @brief Set servo position using 0..255 scale (0 = 500us, 255 = 2500us).
  */
-static inline void servo_pulse_all(uint16_t us0, uint16_t us1, uint16_t us2) {
-    // Servo 0
-    GPIO_digitalWrite_hi(SERVO0_PIN);
-    Delay_Us(us0);
-    GPIO_digitalWrite_lo(SERVO0_PIN);
+static inline void servo_set_pos(servo_t* s, uint8_t pos) {
+    if (!s) return;
+    s->pos = pos;
+    s->pulse_us = SERVO_MIN_US + ((uint32_t)pos * (SERVO_MAX_US - SERVO_MIN_US)) / 255;
+}
 
-    // Servo 1
-    GPIO_digitalWrite_hi(SERVO1_PIN);
-    Delay_Us(us1);
-    GPIO_digitalWrite_lo(SERVO1_PIN);
+/**
+ * @brief Set servo pulse width directly in microseconds (500..2500 us).
+ */
+static inline void servo_set_us(servo_t* s, uint16_t pulse_us) {
+    if (!s) return;
+    if (pulse_us < SERVO_MIN_US) pulse_us = SERVO_MIN_US;
+    if (pulse_us > SERVO_MAX_US) pulse_us = SERVO_MAX_US;
+    s->pulse_us = pulse_us;
+    s->pos = ((uint32_t)(pulse_us - SERVO_MIN_US) * 255) / (SERVO_MAX_US - SERVO_MIN_US);
+}
 
-    // Servo 2
-    GPIO_digitalWrite_hi(SERVO2_PIN);
-    Delay_Us(us2);
-    GPIO_digitalWrite_lo(SERVO2_PIN);
+/**
+ * @brief Output a single PWM pulse for a single servo instance.
+ */
+static inline void servo_pulse(const servo_t* s) {
+    if (!s) return;
+    GPIO_digitalWrite_hi(s->gpio_pin);
+    Delay_Us(s->pulse_us);
+    GPIO_digitalWrite_lo(s->gpio_pin);
+}
+
+/**
+ * @brief Output 50Hz PWM pulses sequentially for an array of servo pointers.
+ */
+static inline void servo_pulse_multiple(servo_t** servos, uint8_t count) {
+    if (!servos || count == 0) return;
+
+    uint32_t active_us = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        servo_t* s = servos[i];
+        if (s) {
+            GPIO_digitalWrite_hi(s->gpio_pin);
+            Delay_Us(s->pulse_us);
+            GPIO_digitalWrite_lo(s->gpio_pin);
+            active_us += s->pulse_us;
+        }
+    }
 
     // Maintain 20ms frame period (50Hz refresh rate)
-    uint32_t active_us = (uint32_t)us0 + us1 + us2;
     if (active_us < SERVO_FRAME_PERIOD_US) {
         uint32_t rest_us = SERVO_FRAME_PERIOD_US - active_us;
         Delay_Us(rest_us);
     }
-}
-
-/**
- * @brief Set position for a servo (servo_idx: 0, 1, or 2) using hardcoded slot index (0..7).
- */
-static inline void servo_set_slot(uint8_t servo_idx, uint8_t slot) {
-    if (servo_idx > 2) return;
-    if (slot > 7) slot = 7;
-    g_servo_slots[servo_idx] = slot;
-    g_servo_pulses[servo_idx] = g_slot_pulses[slot];
-}
-
-/**
- * @brief Get stored slot (0..7) for a servo (servo_idx: 0, 1, or 2).
- */
-static inline uint8_t servo_get_slot(uint8_t servo_idx) {
-    if (servo_idx > 2) return 0;
-    return g_servo_slots[servo_idx];
-}
-
-/**
- * @brief Get stored angle (deg) for a servo (servo_idx: 0, 1, or 2) from hardcoded array.
- */
-static inline uint8_t servo_get_angle(uint8_t servo_idx) {
-    if (servo_idx > 2) return 0;
-    return g_slot_angles[g_servo_slots[servo_idx]];
-}
-
-/**
- * @brief Get stored percentage (0..100%) for a servo from hardcoded array.
- */
-static inline uint8_t servo_get_percent(uint8_t servo_idx) {
-    if (servo_idx > 2) return 0;
-    return g_slot_percentages[g_servo_slots[servo_idx]];
-}
-
-/**
- * @brief Output one 50Hz PWM cycle for all 3 servos based on their current stored positions.
- */
-static inline void servo_update(void) {
-    servo_pulse_all(g_servo_pulses[0], g_servo_pulses[1], g_servo_pulses[2]);
 }
