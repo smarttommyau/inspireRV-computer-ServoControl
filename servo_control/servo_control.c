@@ -95,6 +95,13 @@ static void update_light_bars(void) {
     sendLedArray();
 }
 
+// Continuous PWM refresh loop during button debounce
+static inline void debounce_refresh_servos(servo_t** servos, uint8_t count, uint8_t frames) {
+    for (uint8_t i = 0; i < frames; i++) {
+        servo_pulse_multiple(servos, count);
+    }
+}
+
 int main(void) {
     // 1. System and Hardware Initialization
     SystemInit();
@@ -105,18 +112,22 @@ int main(void) {
     // Initialize ADC for button input reading
     ADC_init();
 
-    // Instantiate Hardware TIM1/TIM2 PWM Servos on R0 (PC6), R1 (PC7), L0 (PC5)
-    s0 = servo_init(R0, slot_pos[s0_slot]); // Servo 0 -> TIM1_CH1 (PC6)
-    s1 = servo_init(R1, slot_pos[s1_slot]); // Servo 1 -> TIM1_CH2 (PC7)
-    s2 = servo_init(L0, slot_pos[s2_slot]); // Servo 2 -> TIM2_CH1 (PC5)
+    // Instantiate Servos by explicitly passing pin, PWM mode, and initial position to servo_init:
+    // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1
+    // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2
+    // Servo 2 on L0 (PC5) -> SERVO_PWM_TIM2_CH1
+    s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot]);
+    s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos[s1_slot]);
+    s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot]);
 
     servo_t* active_servos[3] = {s0, s1, s2};
 
     printf("\r\n===================================================\r\n");
-    printf("  InspireRV CH32V003 Hardware Timer PWM Servo Control\r\n");
-    printf("  Servo 0 (R0 / PC6): TIM1_CH1 HW PWM (ptr=%p)\r\n", (void*)s0);
-    printf("  Servo 1 (R1 / PC7): TIM1_CH2 HW PWM (ptr=%p)\r\n", (void*)s1);
-    printf("  Servo 2 (L0 / PC5): TIM2_CH1 HW PWM (ptr=%p)\r\n", (void*)s2);
+    printf("  InspireRV Flexible PWM Mode Servo Control\r\n");
+    printf("  Half Brightness LED Screen (ledDivider = 12)\r\n");
+    printf("  Servo 0 (R0 / PC6): TIM1_CH1 (ptr=%p)\r\n", (void*)s0);
+    printf("  Servo 1 (R1 / PC7): TIM1_CH2 (ptr=%p)\r\n", (void*)s1);
+    printf("  Servo 2 (L0 / PC5): TIM2_CH1 (ptr=%p)\r\n", (void*)s2);
     printf("===================================================\r\n");
 
     update_light_bars();
@@ -226,10 +237,10 @@ int main(void) {
         // Refresh LED Light Bars if percentage updated
         if (updated) {
             update_light_bars();
-            Delay_Ms(150); // Simple button debounce
+            debounce_refresh_servos(active_servos, 3, 5); // ~100ms continuous 50Hz PWM refresh during debounce
         }
 
-        // Refresh hardware PWM registers / step interpolation (Hardware TIM1/TIM2 timers generate 50Hz PWM automatically in hardware!)
+        // Refresh PWM output for all 3 servos continuously
         servo_pulse_multiple(active_servos, 3);
     }
 

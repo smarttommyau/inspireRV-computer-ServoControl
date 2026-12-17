@@ -8,10 +8,10 @@
 
 /**
  * Board Servo Pin Definitions:
- * R0 = PC6 (TIM1_CH1)
- * R1 = PC7 (TIM1_CH2)
- * L0 = PC5 (TIM2_CH1)
- * L1 = PA1 (TIM1_CH2 / TIM2_CH2)
+ * R0 = PC6
+ * R1 = PC7
+ * L0 = PC5
+ * L1 = PA1
  */
 #ifndef R0
 #define R0  GPIOv_from_PORT_PIN(GPIO_port_C, 6)
@@ -28,10 +28,6 @@
 
 // ===========================================================================
 // SG90 Hardware Timer PWM Parameters (50Hz / 20ms period)
-// Min Pulse: 500 us (0 degrees)
-// Max Pulse: 2400 us (180 degrees)
-// Center Pulse: 1450 us (90 degrees)
-// Frame Period: 20000 us (50Hz)
 // ===========================================================================
 #define SERVO_MIN_US           500
 #define SERVO_MAX_US           2400
@@ -40,16 +36,32 @@
 
 #define MAX_SERVOS 8
 
+/**
+ * PWM Mode Selection Enum for User Initialization
+ */
 typedef enum {
-    SERVO_HW_TIM1_CH1,
-    SERVO_HW_TIM1_CH2,
-    SERVO_HW_TIM2_CH1,
+    SERVO_PWM_SOFTWARE_GPIO,  // Software GPIO bit-banging
+    SERVO_PWM_TIM1_CH1,       // Hardware TIM1 Channel 1 (e.g. PC6)
+    SERVO_PWM_TIM1_CH2,       // Hardware TIM1 Channel 2 (e.g. PC7)
+    SERVO_PWM_TIM1_CH3,       // Hardware TIM1 Channel 3 (e.g. PC0)
+    SERVO_PWM_TIM1_CH4,       // Hardware TIM1 Channel 4 (e.g. PD3)
+    SERVO_PWM_TIM2_CH1,       // Hardware TIM2 Channel 1 (e.g. PC5)
+    SERVO_PWM_TIM2_CH2,       // Hardware TIM2 Channel 2
+    SERVO_PWM_TIM2_CH3,       // Hardware TIM2 Channel 3
+    SERVO_PWM_TIM2_CH4        // Hardware TIM2 Channel 4
+} servo_pwm_mode_e;
+
+typedef enum {
+    SERVO_HW_TIM1,
+    SERVO_HW_TIM2,
     SERVO_HW_GPIO_SW
 } servo_hw_type_e;
 
 typedef struct servo {
-    uint8_t gpio_pin;         // GPIOv pin identifier (R0, R1, L0, L1, etc.)
-    servo_hw_type_e hw_type;  // Hardware timer PWM channel type
+    uint8_t gpio_pin;         // GPIOv pin identifier
+    servo_pwm_mode_e pwm_mode;// Selected PWM mode
+    servo_hw_type_e hw_type;  // Underlying timer or software type
+    uint8_t channel;          // Timer channel (1..4)
     uint8_t target_pos;       // Target position 0..255
     uint8_t current_pos;      // Current position 0..255
     uint16_t pulse_us;        // Pulse width in microseconds (500..2400 us)
@@ -63,25 +75,18 @@ static bool g_tim1_inited = false;
 static bool g_tim2_inited = false;
 
 /**
- * @brief Initialize Hardware TIM1 timer (20ms / 50Hz period, 1us tick resolution).
+ * @brief Initialize Hardware TIM1 timer (20ms / 50Hz period, 1us resolution).
  */
 static inline void servo_hw_tim1_init(void) {
     if (g_tim1_inited) return;
     g_tim1_inited = true;
 
-    RCC->APB2PCENR |= RCC_APB2Periph_AFIO | RCC_APB2Periph_TIM1 | RCC_APB2Periph_GPIOC;
-    // Remap TIM1 CH1 & CH2 to PC6 & PC7
-    AFIO->PCFR1 |= (1 << 6);
-
-    // Reset TIM1
+    RCC->APB2PCENR |= RCC_APB2Periph_AFIO | RCC_APB2Periph_TIM1;
     RCC->APB2PRSTR |= RCC_APB2Periph_TIM1;
     RCC->APB2PRSTR &= ~RCC_APB2Periph_TIM1;
 
-    // Set prescaler for 1us resolution (24MHz / 24 = 1MHz)
     TIM1->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
-    // Set 20,000us period (50Hz)
     TIM1->ATRLR = SERVO_FRAME_PERIOD_US - 1;
-
     TIM1->CTLR1 |= TIM_ARPE;
     TIM1->SWEVGR |= TIM_UG;
     TIM1->BDTR |= TIM_MOE;
@@ -89,46 +94,53 @@ static inline void servo_hw_tim1_init(void) {
 }
 
 /**
- * @brief Initialize Hardware TIM2 timer (20ms / 50Hz period, 1us tick resolution).
+ * @brief Initialize Hardware TIM2 timer (20ms / 50Hz period, 1us resolution).
  */
 static inline void servo_hw_tim2_init(void) {
     if (g_tim2_inited) return;
     g_tim2_inited = true;
 
-    RCC->APB2PCENR |= RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOC;
+    RCC->APB2PCENR |= RCC_APB2Periph_AFIO;
     RCC->APB1PCENR |= RCC_APB1Periph_TIM2;
-
-    // Remap TIM2 CH1 to PC5
-    AFIO->PCFR1 |= (1 << 8);
-
-    // Reset TIM2
     RCC->APB1PRSTR |= RCC_APB1Periph_TIM2;
     RCC->APB1PRSTR &= ~RCC_APB1Periph_TIM2;
 
-    // Set prescaler for 1us resolution (24MHz / 24 = 1MHz)
     TIM2->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
-    // Set 20,000us period (50Hz)
     TIM2->ATRLR = SERVO_FRAME_PERIOD_US - 1;
-
     TIM2->CTLR1 |= TIM_ARPE;
     TIM2->SWEVGR |= TIM_UG;
     TIM2->CTLR1 |= TIM_CEN;
 }
 
 /**
- * @brief Update hardware compare register with the current pulse width.
+ * @brief Update hardware compare register with current pulse width.
  */
 static inline void servo_write_hw_pulse(servo_t* s) {
     if (!s) return;
-    switch (s->hw_type) {
-        case SERVO_HW_TIM1_CH1:
+    switch (s->pwm_mode) {
+        case SERVO_PWM_TIM1_CH1:
             TIM1->CH1CVR = s->pulse_us;
             break;
-        case SERVO_HW_TIM1_CH2:
+        case SERVO_PWM_TIM1_CH2:
             TIM1->CH2CVR = s->pulse_us;
             break;
-        case SERVO_HW_TIM2_CH1:
+        case SERVO_PWM_TIM1_CH3:
+            TIM1->CH3CVR = s->pulse_us;
+            break;
+        case SERVO_PWM_TIM1_CH4:
+            TIM1->CH4CVR = s->pulse_us;
+            break;
+        case SERVO_PWM_TIM2_CH1:
             TIM2->CH1CVR = s->pulse_us;
+            break;
+        case SERVO_PWM_TIM2_CH2:
+            TIM2->CH2CVR = s->pulse_us;
+            break;
+        case SERVO_PWM_TIM2_CH3:
+            TIM2->CH3CVR = s->pulse_us;
+            break;
+        case SERVO_PWM_TIM2_CH4:
+            TIM2->CH4CVR = s->pulse_us;
             break;
         default:
             break;
@@ -136,44 +148,66 @@ static inline void servo_write_hw_pulse(servo_t* s) {
 }
 
 /**
- * @brief Initialize a servo on a specified GPIO pin using Hardware PWM if available.
+ * @brief Initialize a servo instance by explicitly passing GPIO pin, PWM mode, and initial position.
  */
-static inline servo_t* servo_init(uint8_t gpio_pin, uint8_t initial_pos) {
+static inline servo_t* servo_init(uint8_t gpio_pin, servo_pwm_mode_e pwm_mode, uint8_t initial_pos) {
     if (g_servo_count >= MAX_SERVOS) return (void*)0;
 
     servo_t* s = &g_servo_pool[g_servo_count++];
     s->gpio_pin = gpio_pin;
+    s->pwm_mode = pwm_mode;
     s->target_pos = initial_pos;
     s->current_pos = initial_pos;
     s->step_speed = 0;
     s->pulse_us = SERVO_MIN_US + ((uint32_t)initial_pos * (SERVO_MAX_US - SERVO_MIN_US)) / 255;
 
-    // Check hardware PWM timer mapping
-    if (gpio_pin == R0) { // PC6 -> TIM1_CH1
-        servo_hw_tim1_init();
-        GPIO_pinMode(R0, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
-        GPIO_tim1_enableCH(1);
-        s->hw_type = SERVO_HW_TIM1_CH1;
-    } else if (gpio_pin == R1) { // PC7 -> TIM1_CH2
-        servo_hw_tim1_init();
-        GPIO_pinMode(R1, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
-        GPIO_tim1_enableCH(2);
-        s->hw_type = SERVO_HW_TIM1_CH2;
-    } else if (gpio_pin == L0) { // PC5 -> TIM2_CH1
-        servo_hw_tim2_init();
-        GPIO_pinMode(L0, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
-        GPIO_tim2_enableCH(1);
-        s->hw_type = SERVO_HW_TIM2_CH1;
-    } else { // Fallback to software GPIO
-        uint8_t port = GPIOv_to_PORT(gpio_pin);
-        if (port == GPIO_port_C) {
-            GPIO_port_enable(GPIO_port_C);
-        } else if (port == GPIO_port_A) {
-            GPIO_port_enable(GPIO_port_A);
-        }
-        GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
-        GPIO_digitalWrite_lo(gpio_pin);
-        s->hw_type = SERVO_HW_GPIO_SW;
+    // Enable port clock
+    uint8_t port = GPIOv_to_PORT(gpio_pin);
+    if (port == GPIO_port_C) {
+        GPIO_port_enable(GPIO_port_C);
+    } else if (port == GPIO_port_A) {
+        GPIO_port_enable(GPIO_port_A);
+    } else if (port == GPIO_port_D) {
+        GPIO_port_enable(GPIO_port_D);
+    }
+
+    // Configure PWM mode based on user's explicit parameter choice
+    switch (pwm_mode) {
+        case SERVO_PWM_TIM1_CH1:
+        case SERVO_PWM_TIM1_CH2:
+        case SERVO_PWM_TIM1_CH3:
+        case SERVO_PWM_TIM1_CH4:
+            servo_hw_tim1_init();
+            GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
+            s->hw_type = SERVO_HW_TIM1;
+            s->channel = (pwm_mode - SERVO_PWM_TIM1_CH1) + 1;
+            if (s->channel == 1) GPIO_tim1_enableCH(1);
+            else if (s->channel == 2) GPIO_tim1_enableCH(2);
+            else if (s->channel == 3) GPIO_tim1_enableCH(3);
+            else if (s->channel == 4) GPIO_tim1_enableCH(4);
+            break;
+
+        case SERVO_PWM_TIM2_CH1:
+        case SERVO_PWM_TIM2_CH2:
+        case SERVO_PWM_TIM2_CH3:
+        case SERVO_PWM_TIM2_CH4:
+            servo_hw_tim2_init();
+            GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPullMux, GPIO_Speed_50MHz);
+            s->hw_type = SERVO_HW_TIM2;
+            s->channel = (pwm_mode - SERVO_PWM_TIM2_CH1) + 1;
+            if (s->channel == 1) GPIO_tim2_enableCH(1);
+            else if (s->channel == 2) GPIO_tim2_enableCH(2);
+            else if (s->channel == 3) GPIO_tim2_enableCH(3);
+            else if (s->channel == 4) GPIO_tim2_enableCH(4);
+            break;
+
+        case SERVO_PWM_SOFTWARE_GPIO:
+        default:
+            GPIO_pinMode(gpio_pin, GPIO_pinMode_O_pushPull, GPIO_Speed_50MHz);
+            GPIO_digitalWrite_lo(gpio_pin);
+            s->hw_type = SERVO_HW_GPIO_SW;
+            s->channel = 0;
+            break;
     }
 
     servo_write_hw_pulse(s);
