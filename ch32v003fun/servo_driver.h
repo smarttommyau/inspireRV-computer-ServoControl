@@ -85,6 +85,9 @@ static inline void servo_hw_tim1_init(void) {
     RCC->APB2PRSTR |= RCC_APB2Periph_TIM1;
     RCC->APB2PRSTR &= ~RCC_APB2Periph_TIM1;
 
+    // Map TIM1 channels to PC6 (CH1) and PC7 (CH2)
+    GPIO_tim1_map(GPIO_tim1_output_set_1__C6_C7_C0_D3__C3_C4_D1);
+
     TIM1->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
     TIM1->ATRLR = SERVO_FRAME_PERIOD_US - 1;
     TIM1->CTLR1 |= TIM_ARPE;
@@ -104,6 +107,9 @@ static inline void servo_hw_tim2_init(void) {
     RCC->APB1PCENR |= RCC_APB1Periph_TIM2;
     RCC->APB1PRSTR |= RCC_APB1Periph_TIM2;
     RCC->APB1PRSTR &= ~RCC_APB1Periph_TIM2;
+
+    // Map TIM2 channels to PC5 (CH1)
+    GPIO_tim2_map(GPIO_tim2_output_set_1__C5_C2_D2_C1);
 
     TIM2->PSC = (FUNCONF_SYSTEM_CORE_CLOCK / 1000000) - 1;
     TIM2->ATRLR = SERVO_FRAME_PERIOD_US - 1;

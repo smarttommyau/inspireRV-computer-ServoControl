@@ -213,11 +213,13 @@ int main(void) {
                 servo_set_pos(s0, slot_pos[s0_slot]);
                 printf("Servo 0 set to %d%% (%d deg, pos=%d, %d us)\r\n",
                        slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
-            } else if (updated_1) {
-                servo_set_pos(s1, slot_pos[7 - s1_slot]); // NOTE: Servo 1 is reversed, so we use (7 - s1_slot) to map the slot correctly
+            } 
+            if (updated_1) {
+                servo_set_pos(s1, slot_pos[7 - s1_slot]); // Servo 1 reversed direction mapping
                 printf("Servo 1 set to %d%% (%d deg, pos=%d, %d us)\r\n",
                        slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
-            } else if (updated_2) {
+            } 
+            if (updated_2) {
                 servo_set_pos(s2, slot_pos[s2_slot]);
                 printf("Servo 2 set to %d%% (%d deg, pos=%d, %d us)\r\n",
                        slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
