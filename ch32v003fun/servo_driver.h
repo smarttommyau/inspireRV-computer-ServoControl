@@ -6,26 +6,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/**
- * Board Servo Pin Definitions:
- * R0 = PC6
- * R1 = PC7
- * L0 = PC5
- * L1 = PA1
- */
-#ifndef R0
-#define R0  GPIOv_from_PORT_PIN(GPIO_port_C, 6)
-#endif
-#ifndef R1
-#define R1  GPIOv_from_PORT_PIN(GPIO_port_C, 7)
-#endif
-#ifndef L0
-#define L0  GPIOv_from_PORT_PIN(GPIO_port_C, 5)
-#endif
-#ifndef L1
-#define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)
-#endif
-
 // ===========================================================================
 // SG90 Hardware Timer PWM Parameters (50Hz / 20ms period)
 // ===========================================================================
