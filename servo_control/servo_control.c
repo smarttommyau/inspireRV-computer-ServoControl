@@ -16,7 +16,6 @@
 static inline void sendLedArray(void) {
     WS2812BSimpleSend(LED_PINS, (uint8_t *)led_array, NUM_LEDS * 3);
 }
-
 // Draw visual LED light bars for 3 servos:
 // Row 1 (LEDs 8..15):  Servo 0 (Cyan bar)
 // Row 2 (LEDs 16..23): Servo 1 (Green bar)
