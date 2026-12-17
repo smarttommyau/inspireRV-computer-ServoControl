@@ -18,18 +18,19 @@ static inline void sendLedArray(void) {
 }
 
 // ===========================================================================
-// Application Hardcoded Slot Arrays (0..7 for 8 buttons per servo row)
-// Position scale: 0..255 mapped to 0..180 degrees (pos = (slot * 255) / 7)
+// Application Hardcoded Slot Arrays for SG90 Servos (Slots 0..7)
+// SG90 Range: 500 us (0 deg) to 2400 us (180 deg)
+// Pos 0..255 scale: pos = (slot * 255) / 7
 // ===========================================================================
 static const uint8_t slot_pos[8] = {
-    0,   // Slot 0 (0%   / 0 deg)   -> Pos 0
-    36,  // Slot 1 (14%  / 26 deg)  -> Pos 36
-    73,  // Slot 2 (29%  / 51 deg)  -> Pos 73
-    109, // Slot 3 (43%  / 77 deg)  -> Pos 109
-    146, // Slot 4 (57%  / 103 deg) -> Pos 146
-    182, // Slot 5 (71%  / 129 deg) -> Pos 182
-    219, // Slot 6 (86%  / 154 deg) -> Pos 219
-    255  // Slot 7 (100% / 180 deg) -> Pos 255
+    0,   // Slot 0 (0%   / 0 deg)   -> Pos 0   (500 us)
+    36,  // Slot 1 (14%  / 26 deg)  -> Pos 36  (768 us)
+    73,  // Slot 2 (29%  / 51 deg)  -> Pos 73  (1044 us)
+    109, // Slot 3 (43%  / 77 deg)  -> Pos 109 (1312 us)
+    146, // Slot 4 (57%  / 103 deg) -> Pos 146 (1588 us)
+    182, // Slot 5 (71%  / 129 deg) -> Pos 182 (1856 us)
+    219, // Slot 6 (86%  / 154 deg) -> Pos 219 (2132 us)
+    255  // Slot 7 (100% / 180 deg) -> Pos 255 (2400 us)
 };
 
 static const uint8_t slot_angles[8] = {
@@ -49,25 +50,25 @@ static uint8_t s0_slot = 4; // Default to Slot 4 (57% / 103 deg / Pos 146)
 static uint8_t s1_slot = 4;
 static uint8_t s2_slot = 4;
 
-// Draw visual LED light bars for 3 servos:
+// Draw visual LED light bars for 3 servos with ledDivider brightness control (half brightness):
 // Row 1 (LEDs 8..15):  Servo 0 (Cyan bar)
 // Row 2 (LEDs 16..23): Servo 1 (Green bar)
 // Row 3 (LEDs 24..31): Servo 2 (Orange bar)
 static void update_light_bars(void) {
     clear();
 
-    // Row 0 Status Indicators
-    set_color_no_div(0, (color_t){.r = 0,   .g = 150, .b = 255}); // Servo 0 Cyan indicator
-    set_color_no_div(1, (color_t){.r = 0,   .g = 220, .b = 50});  // Servo 1 Green indicator
-    set_color_no_div(2, (color_t){.r = 255, .g = 100, .b = 0});   // Servo 2 Orange indicator
+    // Row 0 Status Indicators (using set_color with ledDivider = 12 for half brightness)
+    set_color(0, (color_t){.r = 0,   .g = 150, .b = 255}); // Servo 0 Cyan indicator
+    set_color(1, (color_t){.r = 0,   .g = 220, .b = 50});  // Servo 1 Green indicator
+    set_color(2, (color_t){.r = 255, .g = 100, .b = 0});   // Servo 2 Orange indicator
 
     // Row 1 (LEDs 8..15) -> Servo 0 Light Bar
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 8 + col;
         if (col <= s0_slot) {
-            set_color_no_div(led_idx, (color_t){.r = 0, .g = 150, .b = 255}); // Active Cyan
+            set_color(led_idx, (color_t){.r = 0, .g = 150, .b = 255}); // Active Cyan
         } else {
-            set_color_no_div(led_idx, (color_t){.r = 2, .g = 5, .b = 10});    // Dim background
+            set_color(led_idx, (color_t){.r = 0, .g = 12,  .b = 20});  // Dim background
         }
     }
 
@@ -75,9 +76,9 @@ static void update_light_bars(void) {
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 16 + col;
         if (col <= s1_slot) {
-            set_color_no_div(led_idx, (color_t){.r = 0, .g = 220, .b = 50});  // Active Green
+            set_color(led_idx, (color_t){.r = 0, .g = 220, .b = 50});  // Active Green
         } else {
-            set_color_no_div(led_idx, (color_t){.r = 2, .g = 10, .b = 2});    // Dim background
+            set_color(led_idx, (color_t){.r = 0, .g = 20,  .b = 4});   // Dim background
         }
     }
 
@@ -85,9 +86,9 @@ static void update_light_bars(void) {
     for (uint8_t col = 0; col < 8; col++) {
         uint8_t led_idx = 24 + col;
         if (col <= s2_slot) {
-            set_color_no_div(led_idx, (color_t){.r = 255, .g = 100, .b = 0}); // Active Orange
+            set_color(led_idx, (color_t){.r = 255, .g = 100, .b = 0}); // Active Orange
         } else {
-            set_color_no_div(led_idx, (color_t){.r = 10, .g = 4, .b = 0});    // Dim background
+            set_color(led_idx, (color_t){.r = 25,  .g = 8,   .b = 0});  // Dim background
         }
     }
 
@@ -98,31 +99,32 @@ int main(void) {
     // 1. System and Hardware Initialization
     SystemInit();
 
+    // Set screen LED brightness to half (ledDivider = 12)
+    ledDivider = 12;
+
     // Initialize ADC for button input reading
     ADC_init();
 
-    // Instantiate Servos by passing hardware pin and initial position 0..255 (slot_pos[4] = 146) to generic servo_init
-    s0 = servo_init(R0, slot_pos[s0_slot]); // Servo 0 on R0 (PC6)
-    s1 = servo_init(R1, slot_pos[s1_slot]); // Servo 1 on R1 (PC7)
-    s2 = servo_init(L0, slot_pos[s2_slot]); // Servo 2 on L0 (PC5)
+    // Instantiate Hardware TIM1/TIM2 PWM Servos on R0 (PC6), R1 (PC7), L0 (PC5)
+    s0 = servo_init(R0, slot_pos[s0_slot]); // Servo 0 -> TIM1_CH1 (PC6)
+    s1 = servo_init(R1, slot_pos[s1_slot]); // Servo 1 -> TIM1_CH2 (PC7)
+    s2 = servo_init(L0, slot_pos[s2_slot]); // Servo 2 -> TIM2_CH1 (PC5)
 
     servo_t* active_servos[3] = {s0, s1, s2};
 
     printf("\r\n===================================================\r\n");
-    printf("  InspireRV Visual Light Bar & 3-Servo Control\r\n");
-    printf("  Generic Servo Driver (servo_set_pos 0..255)\r\n");
-    printf("  App Hardcoded Lookup: slot_pos[i]\r\n");
-    printf("  Servo 0 (R0 / PC6): ptr=%p\r\n", (void*)s0);
-    printf("  Servo 1 (R1 / PC7): ptr=%p\r\n", (void*)s1);
-    printf("  Servo 2 (L0 / PC5): ptr=%p\r\n", (void*)s2);
+    printf("  InspireRV CH32V003 Hardware Timer PWM Servo Control\r\n");
+    printf("  Servo 0 (R0 / PC6): TIM1_CH1 HW PWM (ptr=%p)\r\n", (void*)s0);
+    printf("  Servo 1 (R1 / PC7): TIM1_CH2 HW PWM (ptr=%p)\r\n", (void*)s1);
+    printf("  Servo 2 (L0 / PC5): TIM2_CH1 HW PWM (ptr=%p)\r\n", (void*)s2);
     printf("===================================================\r\n");
 
     update_light_bars();
 
-    printf("Initial Servo Positions:\r\n");
-    printf("  Servo 0: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s0_slot], slot_angles[s0_slot], s0->pos, s0->pulse_us);
-    printf("  Servo 1: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s1_slot], slot_angles[s1_slot], s1->pos, s1->pulse_us);
-    printf("  Servo 2: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s2_slot], slot_angles[s2_slot], s2->pos, s2->pulse_us);
+    printf("Initial SG90 Servo Positions:\r\n");
+    printf("  Servo 0: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
+    printf("  Servo 1: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
+    printf("  Servo 2: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
 
     // 2. Main Control Loop
     while (1) {
@@ -131,28 +133,28 @@ int main(void) {
         // Check Matrix Button Grid (Row 1: Servo 0, Row 2: Servo 1, Row 3: Servo 2)
         int8_t m_btn = matrix_pressed_two();
         if (m_btn != no_button_pressed) {
-            // Row 1 (Buttons 8..15) -> Set Servo 0 position via hardcoded array slot_pos[slot]
+            // Row 1 (Buttons 8..15) -> Set Servo 0 position
             if (m_btn >= 8 && m_btn <= 15) {
                 s0_slot = m_btn - 8;
                 servo_set_pos(s0, slot_pos[s0_slot]);
-                printf("Matrix Row 1 -> Servo 0 (ptr=%p) set to %d%% (%d deg, pos=%d)\r\n",
-                       (void*)s0, slot_percentages[s0_slot], slot_angles[s0_slot], s0->pos);
+                printf("Matrix Row 1 -> Servo 0 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
                 updated = true;
             }
-            // Row 2 (Buttons 16..23) -> Set Servo 1 position via hardcoded array slot_pos[slot]
+            // Row 2 (Buttons 16..23) -> Set Servo 1 position
             else if (m_btn >= 16 && m_btn <= 23) {
                 s1_slot = m_btn - 16;
                 servo_set_pos(s1, slot_pos[s1_slot]);
-                printf("Matrix Row 2 -> Servo 1 (ptr=%p) set to %d%% (%d deg, pos=%d)\r\n",
-                       (void*)s1, slot_percentages[s1_slot], slot_angles[s1_slot], s1->pos);
+                printf("Matrix Row 2 -> Servo 1 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
                 updated = true;
             }
-            // Row 3 (Buttons 24..31) -> Set Servo 2 position via hardcoded array slot_pos[slot]
+            // Row 3 (Buttons 24..31) -> Set Servo 2 position
             else if (m_btn >= 24 && m_btn <= 31) {
                 s2_slot = m_btn - 24;
                 servo_set_pos(s2, slot_pos[s2_slot]);
-                printf("Matrix Row 3 -> Servo 2 (ptr=%p) set to %d%% (%d deg, pos=%d)\r\n",
-                       (void*)s2, slot_percentages[s2_slot], slot_angles[s2_slot], s2->pos);
+                printf("Matrix Row 3 -> Servo 2 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
                 updated = true;
             }
         }
@@ -164,48 +166,48 @@ int main(void) {
             if (p_btn == 0 || JOY_1_pressed() || JOY_4_pressed() || JOY_left_pressed()) {
                 if (s0_slot > 0) s0_slot--;
                 servo_set_pos(s0, slot_pos[s0_slot]);
-                printf("Panel Left -> Servo 0 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->pos);
+                printf("Panel Left -> Servo 0 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
                 updated = true;
             }
             // JOY 3 / Right / Button 3: Servo 0 step up
             else if (p_btn == 2 || JOY_3_pressed() || JOY_6_pressed() || JOY_right_pressed()) {
                 if (s0_slot < 7) s0_slot++;
                 servo_set_pos(s0, slot_pos[s0_slot]);
-                printf("Panel Right -> Servo 0 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->pos);
+                printf("Panel Right -> Servo 0 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
                 updated = true;
             }
             // JOY 2 / Up / Button 2: Servo 1 step up
             else if (p_btn == 1 || JOY_2_pressed() || JOY_up_pressed()) {
                 if (s1_slot < 7) s1_slot++;
                 servo_set_pos(s1, slot_pos[s1_slot]);
-                printf("Panel Up -> Servo 1 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->pos);
+                printf("Panel Up -> Servo 1 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
                 updated = true;
             }
             // JOY 8 / Down / Button 8: Servo 1 step down
             else if (p_btn == 7 || JOY_8_pressed() || JOY_down_pressed()) {
                 if (s1_slot > 0) s1_slot--;
                 servo_set_pos(s1, slot_pos[s1_slot]);
-                printf("Panel Down -> Servo 1 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->pos);
+                printf("Panel Down -> Servo 1 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
                 updated = true;
             }
             // JOY 7 / X / Button 7: Servo 2 step down
             else if (p_btn == 6 || JOY_7_pressed() || JOY_X_pressed()) {
                 if (s2_slot > 0) s2_slot--;
                 servo_set_pos(s2, slot_pos[s2_slot]);
-                printf("Panel X -> Servo 2 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->pos);
+                printf("Panel X -> Servo 2 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
                 updated = true;
             }
             // JOY 9 / Y / Button 9: Servo 2 step up
             else if (p_btn == 8 || JOY_9_pressed() || JOY_Y_pressed()) {
                 if (s2_slot < 7) s2_slot++;
                 servo_set_pos(s2, slot_pos[s2_slot]);
-                printf("Panel Y -> Servo 2 set to %d%% (%d deg, pos=%d)\r\n",
-                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->pos);
+                printf("Panel Y -> Servo 2 set to %d%% (%d deg, pos=%d, %d us)\r\n",
+                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
                 updated = true;
             }
             // JOY 5 / Middle / Button 5: Reset all servos to 57% (Slot 4 / Pos 146)
@@ -224,10 +226,10 @@ int main(void) {
         // Refresh LED Light Bars if percentage updated
         if (updated) {
             update_light_bars();
-            Delay_Ms(150); // Debounce
+            Delay_Ms(150); // Simple button debounce
         }
 
-        // Refresh PWM output for all 3 servos continuously using struct pointers
+        // Refresh hardware PWM registers / step interpolation (Hardware TIM1/TIM2 timers generate 50Hz PWM automatically in hardware!)
         servo_pulse_multiple(active_servos, 3);
     }
 
