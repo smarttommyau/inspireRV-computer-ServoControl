@@ -32,7 +32,7 @@ Timer remap settings are not hardcoded in the driver. Instead, the remap set (`0
 // servo_init(gpio_pin, pwm_mode, initial_pos, remap_set)
 s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1); // TIM1 Remap Set 1
 s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos[s1_slot], 1); // TIM1 Remap Set 1
-s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1); // TIM2 Remap Set 1
+s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 2); // TIM2 Remap Set 2
 ```
 
 > [!IMPORTANT]
