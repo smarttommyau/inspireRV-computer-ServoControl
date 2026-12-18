@@ -1,6 +1,8 @@
-# InspireRV CH32V003 Servo Control & LED Matrix Firmware
+# InspireRV CH32V003 Servo Control
 
 This project runs on the **CH32V003** RISC-V microcontroller for the InspireRV computer servo control board, driving multiple SG90 servos via hardware PWM and controlling WS2812B LED matrices and ADC button pads.
+
+> This repo basically add a servo control driver and a firmware to control the [3 servo motors hardware](./servo_control/README.md)
 
 ---
 
