@@ -19,26 +19,29 @@ static inline void sendLedArray(void) {
 
 // ===========================================================================
 // Application Hardcoded Slot Arrays for SG90 Servos (Slots 0..7)
-// SG90 Range: 500 us (0 deg) to 2400 us (180 deg)
-// Pos 0..255 scale: pos = (slot * 255) / 7
+// Mapped across the previous 1..7 range (36..255 normal, 214..0 reverse)
 // ===========================================================================
 static const uint8_t slot_pos[8] = {
-    0,   // Slot 0 (0%   / 0 deg)   -> Pos 0   (500 us)
-    36,  // Slot 1 (14%  / 26 deg)  -> Pos 36  (768 us)
-    73,  // Slot 2 (29%  / 51 deg)  -> Pos 73  (1044 us)
-    109, // Slot 3 (43%  / 77 deg)  -> Pos 109 (1312 us)
-    146, // Slot 4 (57%  / 103 deg) -> Pos 146 (1588 us)
-    182, // Slot 5 (71%  / 129 deg) -> Pos 182 (1856 us)
-    219, // Slot 6 (86%  / 154 deg) -> Pos 219 (2132 us)
-    255  // Slot 7 (100% / 180 deg) -> Pos 255 (2400 us)
+    36,  // Slot 0
+    67,  // Slot 1
+    99,  // Slot 2
+    130, // Slot 3
+    161, // Slot 4
+    192, // Slot 5
+    224, // Slot 6
+    255  // Slot 7
 };
 
-static const uint8_t slot_angles[8] = {
-    0, 26, 51, 77, 103, 129, 154, 180
-};
-
-static const uint8_t slot_percentages[8] = {
-    0, 14, 29, 43, 57, 71, 86, 100
+// Tuned +30 offset for reverse so slot 4 aligns with normal slot 4 (was ~1 slot off)
+static const uint8_t slot_pos_for_reverse[8] = {
+    244, // Slot 0
+    213, // Slot 1
+    183, // Slot 2
+    152, // Slot 3
+    122, // Slot 4
+    91,  // Slot 5
+    61,  // Slot 6
+    30   // Slot 7
 };
 
 // Global servo object pointers and slot tracking
@@ -47,7 +50,7 @@ static servo_t* s1 = (void*)0;
 static servo_t* s2 = (void*)0;
 
 static uint8_t s0_slot = 4; // Default to Slot 4 (57% / 103 deg / Pos 146)
-static uint8_t s1_slot = 3; // NOTE: it is reversed, as servo reverse direction
+static uint8_t s1_slot = 4; 
 static uint8_t s2_slot = 4;
 
 // Draw visual LED light bars for 3 servos with ledDivider brightness control (half brightness):
@@ -62,9 +65,9 @@ static void update_light_bars(void) {
     set_color(1, (color_t){.r = 0,   .g = 220, .b = 50});  // Servo 1 Green indicator
     set_color(2, (color_t){.r = 255, .g = 100, .b = 0});   // Servo 2 Orange indicator
 
-    // Row 1 (LEDs 8..15) -> Servo 0 Light Bar
+    // Row 1 (LEDs 8..15) -> Servo 0 Light Bar (reversed: starts from left, LED 15 down to 8)
     for (uint8_t col = 0; col < 8; col++) {
-        uint8_t led_idx = 8 + col;
+        uint8_t led_idx = 8 + (7 - col);
         if (col <= s0_slot) {
             set_color(led_idx, (color_t){.r = 0, .g = 150, .b = 255}); // Active Cyan
         } else {
@@ -72,9 +75,9 @@ static void update_light_bars(void) {
         }
     }
 
-    // Row 2 (LEDs 16..23) -> Servo 1 Light Bar
+    // Row 2 (LEDs 16..23) -> Servo 1 Light Bar (reversed: starts from left, LED 23 down to 16)
     for (uint8_t col = 0; col < 8; col++) {
-        uint8_t led_idx = 16 + col;
+        uint8_t led_idx = 16 + (7 - col);
         if (col <= s1_slot) {
             set_color(led_idx, (color_t){.r = 0, .g = 220, .b = 50});  // Active Green
         } else {
@@ -82,9 +85,9 @@ static void update_light_bars(void) {
         }
     }
 
-    // Row 3 (LEDs 24..31) -> Servo 2 Light Bar
+    // Row 3 (LEDs 24..31) -> Servo 2 Light Bar (reversed: starts from left, LED 31 down to 24)
     for (uint8_t col = 0; col < 8; col++) {
-        uint8_t led_idx = 24 + col;
+        uint8_t led_idx = 24 + (7 - col);
         if (col <= s2_slot) {
             set_color(led_idx, (color_t){.r = 255, .g = 100, .b = 0}); // Active Orange
         } else {
@@ -133,9 +136,9 @@ int main(void) {
     update_light_bars();
 
     printf("Initial SG90 Servo Positions:\r\n");
-    printf("  Servo 0: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
-    printf("  Servo 1: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
-    printf("  Servo 2: %d%% (%d deg, pos=%d, %d us)\r\n", slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
+    printf("  Servo 0: pos=%d, %d us\r\n", s0->target_pos, s0->pulse_us);
+    printf("  Servo 1: pos=%d, %d us\r\n", s1->target_pos, s1->pulse_us);
+    printf("  Servo 2: pos=%d, %d us\r\n", s2->target_pos, s2->pulse_us);
 
     // 2. Main Control Loop
     while (1) {
@@ -146,19 +149,19 @@ int main(void) {
         // Check Matrix Button Grid (Row 1: Servo 0, Row 2: Servo 1, Row 3: Servo 2)
         int8_t m_btn = matrix_pressed_two();
         if (m_btn != no_button_pressed) {
-            // Row 1 (Buttons 8..15) -> Set Servo 0 position
+            // Row 1 (Buttons 8..15) -> Set Servo 0 position (reversed)
             if (m_btn >= 8 && m_btn <= 15) {
-                s0_slot = m_btn - 8;
+                s0_slot = 15 - m_btn;
                 updated_0 = true;
             }
-            // Row 2 (Buttons 16..23) -> Set Servo 1 position
+            // Row 2 (Buttons 16..23) -> Set Servo 1 position (reversed)
             else if (m_btn >= 16 && m_btn <= 23) {
-                s1_slot = m_btn - 16;
+                s1_slot = 23 - m_btn;
                 updated_1 = true;
             }
-            // Row 3 (Buttons 24..31) -> Set Servo 2 position
+            // Row 3 (Buttons 24..31) -> Set Servo 2 position (reversed)
             else if (m_btn >= 24 && m_btn <= 31) {
-                s2_slot = m_btn - 24;
+                s2_slot = 31 - m_btn;
                 updated_2 = true;
             }
         }
@@ -199,7 +202,7 @@ int main(void) {
             // JOY 5: Reset all servos to 57% (Slot 4 / Pos 146)
             else if (JOY_5_pressed()) {
                 s0_slot = 4;
-                s1_slot = 3;
+                s1_slot = 4;
                 s2_slot = 4;
                 updated_0 = true;
                 updated_1 = true;
@@ -211,18 +214,15 @@ int main(void) {
         if (updated_0 || updated_1 || updated_2) {
             if (updated_0) {
                 servo_set_pos(s0, slot_pos[s0_slot]);
-                printf("Servo 0 set to %d%% (%d deg, pos=%d, %d us)\r\n",
-                       slot_percentages[s0_slot], slot_angles[s0_slot], s0->target_pos, s0->pulse_us);
+                printf("Servo 0 set to pos=%d, %d us\r\n", s0->target_pos, s0->pulse_us);
             } 
             if (updated_1) {
-                servo_set_pos(s1, slot_pos[7 - s1_slot]); // Servo 1 reversed direction mapping
-                printf("Servo 1 set to %d%% (%d deg, pos=%d, %d us)\r\n",
-                       slot_percentages[s1_slot], slot_angles[s1_slot], s1->target_pos, s1->pulse_us);
+                servo_set_pos(s1, slot_pos_for_reverse[s1_slot]); // Servo 1 reversed direction mapping
+                printf("Servo 1 set to pos=%d, %d us\r\n", s1->target_pos, s1->pulse_us);
             } 
             if (updated_2) {
                 servo_set_pos(s2, slot_pos[s2_slot]);
-                printf("Servo 2 set to %d%% (%d deg, pos=%d, %d us)\r\n",
-                       slot_percentages[s2_slot], slot_angles[s2_slot], s2->target_pos, s2->pulse_us);
+                printf("Servo 2 set to pos=%d, %d us\r\n", s2->target_pos, s2->pulse_us);
             }
             update_light_bars();
             debounce_refresh_servos(active_servos, 3, 5); // ~100ms continuous 50Hz PWM refresh during debounce
