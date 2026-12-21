@@ -1,5 +1,7 @@
 # InspireRV CH32V003 Servo Control
 
+> Also called, Inspire AI parameters
+
 This project runs on the **CH32V003** RISC-V microcontroller for the InspireRV computer servo control board, driving multiple SG90 servos via hardware PWM and controlling WS2812B LED matrices and ADC button pads.
 
 > This repo basically add a servo control driver (i.e. [servo_driver.h](./ch32v003fun/servo_driver.h)) and a firmware to control the [3 servo motors hardware](./servo_control/README.md) 

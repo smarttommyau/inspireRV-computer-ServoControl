@@ -1,6 +1,6 @@
-# InspireRV Servo Control with OLED Insights
+# InspireRV Servo Control with Graphical OLED Insights
 
-An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 8x8 WS2812B matrix touch button controls, fixed-point AI Neuron calculations (from `neuron.h`), and real-time OLED metrics display insights on a SH1106 128x64 display.
+An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 8x8 WS2812B matrix touch button controls, fixed-point AI Neuron calculations (from `neuron.h`), and real-time graphical plots on a SH1106 128x64 OLED display.
 
 ---
 
@@ -11,32 +11,32 @@ An embedded CH32V003 application that combines 3x SG90 Servo PWM motor control, 
   - **Servo 1 (PC7 / TIM1_CH2):** Weight $w_2$ (range $-1.000$ to $+1.000$)
   - **Servo 2 (PC5 / TIM2_CH1):** Bias $b$ (range $-1.000$ to $+1.000$)
 - **Touch Screen Matrix Controls (8x8 Buttons & WS2812B Light Bars):**
-  - **Row 1 (Buttons 8..15):** Set Servo 0 ($w_1$) slot position (0..7)
-  - **Row 2 (Buttons 16..23):** Set Servo 1 ($w_2$) slot position (0..7)
-  - **Row 3 (Buttons 24..31):** Set Servo 2 ($b$) slot position (0..7)
-  - **Row 4 (Buttons 32..39): NEW OLED METRICS TABLE CONTROL ROW!**
-    - **Col 0 (Button 32):** Select OLED Table Mode 0 (*Neuron Overview*)
-    - **Col 1 (Button 33):** Select OLED Table Mode 1 (*Weight 1 Details*)
-    - **Col 2 (Button 34):** Select OLED Table Mode 2 (*Weight 2 Details*)
-    - **Col 3 (Button 35):** Select OLED Table Mode 3 (*Plane & Corners*)
-    - **Col 4 (Button 36):** Select OLED Table Mode 4 (*All Metrics*)
+  - **Row 1 (Buttons 8..15):** Set Servo 0 ($w_1$) position slot (0..7)
+  - **Row 2 (Buttons 16..23):** Set Servo 1 ($w_2$) position slot (0..7)
+  - **Row 3 (Buttons 24..31):** Set Servo 2 ($b$) position slot (0..7)
+  - **Row 4 (Buttons 32..39): OLED METRICS GRAPH PLOT SELECTOR ROW!**
+    - **Col 0 (Button 32):** Mode 0 — **Neuron Schematic Diagram & Dashboard Plot**
+    - **Col 1 (Button 33):** Mode 1 — **Weight 1 ($w_1$) Line Graph Plot** ($y = w_1 \cdot x + b$)
+    - **Col 2 (Button 34):** Mode 2 — **Weight 2 ($w_2$) Line Graph Plot** ($y = w_2 \cdot x + b$)
+    - **Col 3 (Button 35):** Mode 3 — **2D Plane Decision Boundary Map**
+    - **Col 4 (Button 36):** Mode 4 — **Corner Heights ($z_{00}, z_{10}, z_{01}, z_{11}$) Bar Chart**
     - **Col 5 (Button 37):** Toggle Input $x_1$ (ON / OFF)
     - **Col 6 (Button 38):** Toggle Input $x_2$ (ON / OFF)
     - **Col 7 (Button 39):** Reset All Servos, Inputs, and OLED View
-- **OLED Display Insights (SH1106 128x64 I2C):**
-  - Real-time display of calculated pre-activation $z = w_1 x_1 + w_2 x_2 + b$, classification status (`TRUE` / `FALSE`), line values, 2D slope angles, and 3D plane corner heights ($z_{00}, z_{10}, z_{01}, z_{11}$).
 
 ---
 
-## 2. OLED Table Modes
+## 2. OLED Graphical Views
 
-| Mode | Table Name | Information Displayed |
+> This is just breifly created, to 
+
+| Mode | Plot Name | Visual Elements Drawn on SH1106 OLED |
 | :---: | :--- | :--- |
-| **0** | **Neuron Overview** | $w_1, w_2, b$, $x_1, x_2$ state, $z$ pre-activation, and result `[TRUE]`/`[FALSE]` |
-| **1** | **Weight 1 ($w_1$)** | $w_1$ value, angle (deg), $x_1$ state, $w_1 \cdot 0 + b$, $w_1 \cdot 1 + b$ |
-| **2** | **Weight 2 ($w_2$)** | $w_2$ value, angle (deg), $x_2$ state, $w_2 \cdot 0 + b$, $w_2 \cdot 1 + b$ |
-| **3** | **Plane & Corners** | Corner heights $z(0,0), z(1,0), z(0,1), z(1,1)$, active point $z$, result |
-| **4** | **All Metrics** | Complete parameter summary and plane split polygon counts |
+| **0** | **Neuron Dashboard Diagram** | Drawn 2-input neuron schematic (input nodes $x_1, x_2$, weights $w_1, w_2$ lines, bias line, summation node $\Sigma$, output box) + parameter readout |
+| **1** | **Weight 1 ($w_1$) Line Graph** | 2D plotted slope line $y = w_1 \cdot x + b$, $y=0$ reference axis, active input dot $x_1$, $w_1$ angle (deg) |
+| **2** | **Weight 2 ($w_2$) Line Graph** | 2D plotted slope line $y = w_2 \cdot x + b$, $y=0$ reference axis, active input dot $x_2$, $w_2$ angle (deg) |
+| **3** | **2D Plane Decision Map** | Top-down square map, plotted decision boundary line ($w_1 x_1 + w_2 x_2 + b = 0$), $z \ge 0$ hatched region, 4 corner dots, active corner highlight |
+| **4** | **Corner Heights Bar Chart** | Graphical vertical bar chart showing $z(0,0), z(1,0), z(0,1), z(1,1)$ relative to $z=0$ baseline, active corner outline highlight |
 
 ---
 
