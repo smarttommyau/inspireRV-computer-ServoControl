@@ -12,6 +12,8 @@
  *   - OLED_COL_OFFSET   Controller RAM column offset (e.g. 2 for SH1106)
  *   - OLED_CONTRAST     Initial contrast value (0x00..0xFF)
  *   - OLED_PRECHARGE    Pre-charge period command value (e.g. 0x1F or 0x22)
+ *   - OLED_ENABLE_TEXT  Optional: set to 1 to include font and text helpers
+ *                       (OLED_Display_DrawChar / OLED_Display_DrawString)
  *   - OLED_EXTERNAL_VCC Optional: define for external VCC mode instead of
  *                       internal DC/DC charge pump
  */
@@ -90,7 +92,9 @@ typedef struct OLED_Display {
     uint8_t inverted;                       // 0 = normal, 1 = inverted
 } OLED_Display;
 
+#if defined(OLED_ENABLE_TEXT) && OLED_ENABLE_TEXT
 #include "../data/oled_font.h"
+#endif
 
 // ===========================================================================
 // Low-level I2C Helpers
@@ -228,6 +232,39 @@ static inline i2c_result_e OLED_Display_Clear(OLED_Display *display) {
 }
 
 // ===========================================================================
+// Canvas Rendering
+// ===========================================================================
+/**
+ * @brief Draw a custom-size row-major 2D array (0 = black, non-zero = white)
+ *        onto the framebuffer starting at (x, y).
+ *        Pass a 2D array as (const uint8_t *)sprite.
+ */
+static inline void OLED_Display_PrintCanvas(
+    OLED_Display *display,
+    uint8_t x,
+    uint8_t y,
+    uint8_t width,
+    uint8_t height,
+    const uint8_t *canvas
+) {
+    for (uint8_t row = 0; row < height; row++) {
+        uint16_t py = (uint16_t)y + row;
+        if (py >= OLED_HEIGHT) {
+            break;
+        }
+        for (uint8_t col = 0; col < width; col++) {
+            uint16_t px = (uint16_t)x + col;
+            if (px >= OLED_WIDTH) {
+                break;
+            }
+            OLED_Color color = canvas[(uint16_t)row * width + col] ? OLED_WHITE : OLED_BLACK;
+            OLED_Display_SetPixel(display, (uint8_t)px, (uint8_t)py, color);
+        }
+    }
+}
+
+#if defined(OLED_ENABLE_TEXT) && OLED_ENABLE_TEXT
+// ===========================================================================
 // Text Rendering Helpers
 // ===========================================================================
 static inline void OLED_Display_DrawChar(OLED_Display *display, uint8_t x, uint8_t y, char c, OLED_Color color) {
@@ -273,5 +310,6 @@ static inline void OLED_Display_DrawString(OLED_Display *display, uint8_t x, uin
         str++;
     }
 }
+#endif // OLED_ENABLE_TEXT
 
 #endif // SH1106_OLED_I2C_H

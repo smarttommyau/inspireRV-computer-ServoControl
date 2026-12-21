@@ -19,6 +19,7 @@
 #define OLED_COL_OFFSET  2      // SH1106 132-column RAM offset for 128px panel
 #define OLED_CONTRAST    0xFF
 #define OLED_PRECHARGE   0x1F
+#define OLED_ENABLE_TEXT 1      // 1 = include font & text functions, 0 = exclude
 // #define OLED_EXTERNAL_VCC    // Uncomment if VCC is supplied externally
 
 #endif
