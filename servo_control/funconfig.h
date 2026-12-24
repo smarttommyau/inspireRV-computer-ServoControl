@@ -19,10 +19,10 @@
  * Board Servo Pin Definitions:
  * R0 = PC6
  * R1 = PC7
- * L0 = PC5
- * L1 = PA1
+ * L0 = PA1
+ * L1 = PC5
  */
 #define R0  GPIOv_from_PORT_PIN(GPIO_port_C, 6)
 #define R1  GPIOv_from_PORT_PIN(GPIO_port_C, 7)
-#define L0  GPIOv_from_PORT_PIN(GPIO_port_C, 5)
-#define L1  GPIOv_from_PORT_PIN(GPIO_port_A, 1)
+#define L0  GPIOv_from_PORT_PIN(GPIO_port_A, 1)
+#define L1  GPIOv_from_PORT_PIN(GPIO_port_C, 5)

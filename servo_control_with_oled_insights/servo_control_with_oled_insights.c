@@ -100,7 +100,7 @@ static const char *fmt_cdeg(int16_t v) {
 // ===========================================================================
 static inline void OLED_Display_DrawFastHLine(OLED_Display *display, int16_t x, int16_t y, int16_t w, OLED_Color color) {
     if (y < 0 || y >= OLED_HEIGHT || w <= 0) return;
-    for (int16_t i = 0; i < w; i++) {
+        for (int16_t i = 0; i < w; i++) {
         int16_t px = x + i;
         if (px >= 0 && px < OLED_WIDTH) {
             OLED_Display_SetPixel(display, (uint8_t)px, (uint8_t)y, color);
@@ -623,10 +623,10 @@ int main(void) {
     // Instantiate Servos:
     // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1
     // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2
-    // Servo 2 on L0 (PC5) -> SERVO_PWM_TIM2_CH1
+    // Servo 2 on L1 (PC5) -> SERVO_PWM_TIM2_CH1
     s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1);
     s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos_for_reverse[s1_slot], 1);
-    s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1);
+    s2 = servo_init(L1, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1);
 
     servo_t* active_servos[3] = {s0, s1, s2};
 

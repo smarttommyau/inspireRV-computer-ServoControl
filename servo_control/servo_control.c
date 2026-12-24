@@ -118,10 +118,10 @@ int main(void) {
     // Instantiate Servos by explicitly passing pin, PWM mode, initial position, and remap set:
     // Servo 0 on R0 (PC6) -> SERVO_PWM_TIM1_CH1 (Remap Set 1)
     // Servo 1 on R1 (PC7) -> SERVO_PWM_TIM1_CH2 (Remap Set 1)
-    // Servo 2 on L0 (PC5) -> SERVO_PWM_TIM2_CH1 (Remap Set 1)
+    // Servo 2 on L1 (PC5) -> SERVO_PWM_TIM2_CH1 (Remap Set 1)
     s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1);
     s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos_for_reverse[s1_slot], 1);
-    s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1);
+    s2 = servo_init(L1, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 1);
 
     servo_t* active_servos[3] = {s0, s1, s2};
 

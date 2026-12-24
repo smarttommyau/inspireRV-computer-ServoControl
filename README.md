@@ -16,8 +16,8 @@ All three servos are driven using **pure hardware PWM** timers by combining **TI
 | :--- | :--- | :--- | :--- |
 | **R0** | **PC6** | `SERVO_PWM_TIM1_CH1` | Servo 0 (Hardware TIM1 Channel 1) |
 | **R1** | **PC7** | `SERVO_PWM_TIM1_CH2` | Servo 1 (Hardware TIM1 Channel 2) |
-| **L0** | **PC5** | `SERVO_PWM_TIM2_CH1` | Servo 2 (Hardware TIM2 Channel 1) |
-| **L1** | **PA1** | GPIO / General | Auxiliary Pin / GPIO |
+| **L0** | **PA1** | GPIO / General | Auxiliary Pin / GPIO |
+| **L1** | **PC5** | `SERVO_PWM_TIM2_CH1` | Servo 2 (Hardware TIM2 Channel 1) |
 | **LEDs** | **PA2** | GPIO (Bit-bang) | WS2812B LED Matrix Data Line |
 | **Pad ADC** | **PC4** (`GPIO_Ain2_C4`) | ADC Channel | Joypad / Button Matrix Input |
 | **Upper ADC** | **PD2** (`GPIO_Ain3_D2`) | ADC Channel | Matrix Upper Half Buttons |
@@ -34,7 +34,7 @@ Timer remap settings are not hardcoded in the driver. Instead, the remap set (`0
 // servo_init(gpio_pin, pwm_mode, initial_pos, remap_set)
 s0 = servo_init(R0, SERVO_PWM_TIM1_CH1, slot_pos[s0_slot], 1); // TIM1 Remap Set 1
 s1 = servo_init(R1, SERVO_PWM_TIM1_CH2, slot_pos[s1_slot], 1); // TIM1 Remap Set 1
-s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 2); // TIM2 Remap Set 2
+s2 = servo_init(L1, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 2); // TIM2 Remap Set 2, this just shows that you can use different remap sets for different timers, but all channels on the same timer must use the same remap set.
 ```
 
 > [!IMPORTANT]
@@ -63,7 +63,7 @@ s2 = servo_init(L0, SERVO_PWM_TIM2_CH1, slot_pos[s2_slot], 2); // TIM2 Remap Set
 | TIM2 Remap Set (`TIM2_REMAP[1:0]`) | CH1 | CH2 | CH3 | CH4 |
 | :--- | :--- | :--- | :--- | :--- |
 | **Set 0** (`00` - No Remap) | `PA0` | `PA1` | `PA2` | `PA3` |
-| **Set 1** (`01` - **Partial Remap 1**) | **`PC5`** (`L0`) | `PC2` | `PD2` | `PC1` |
+| **Set 1** (`01` - **Partial Remap 1**) | **`PC5`** (`L1`) | `PC2` | `PD2` | `PC1` |
 | **Set 2** (`10` - Partial Remap 2) | `PA1` | `PD3` | `PC0` | `PD7` |
 | **Set 3** (`11` - Full Remap) | `PA15` | `PB3` | `PA2` | `PA3` |
 
